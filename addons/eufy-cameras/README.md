@@ -9,6 +9,8 @@ Tested on a Sony BRAVIA XR-55A75L (Google TV, Android 12), with the launcher in 
 
 ![A motion alert's camera in the bottom-right corner over Apple TV (phone photo)](screenshot.jpg)
 
+![The launcher's Home screen with one tile per camera](home.png)
+
 Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanwing.battery.cam`) installed and signed in.
 
 ## How it works
