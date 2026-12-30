@@ -11,6 +11,8 @@ Tested on a Sony BRAVIA XR-55A75L (Google TV, Android 12), with the launcher in 
 
 ![The launcher's Home screen with one tile per camera](home.png)
 
+![A camera's full-screen live view after OK on its tile (phone photo)](tile-live.jpg)
+
 Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanwing.battery.cam`) installed and signed in.
 
 ## How it works
