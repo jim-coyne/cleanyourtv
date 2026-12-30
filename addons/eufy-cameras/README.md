@@ -22,7 +22,9 @@ Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanw
 - Each tile is an `activity-alias` with the camera's name. Opening one opens the eufy app if it's not open already (restarting it if it was left on another screen), so it always starts on the camera list.
 - The add-on's accessibility helper (`ClickService`) then waits for the list and selects the **Security** tab. It scrolls until the camera's name shows and clicks that camera's card.
 - For 15 seconds afterwards it closes any eufy feature-tour tip ("More tools are in here"…), since a tip dims the video.
-- The helper reads only the eufy app's windows, and only during those few seconds after a tile opens.
+- Once the full-screen live view opens, it hides eufy's buttons and top bar (a click on the video toggles them). OK on the remote shows or hides them again.
+- eufy's buttons themselves (Record, Talk, Screenshot, Night Vision) can't be pressed from the remote: they ignore accessibility clicks, and the TV cancels injected touches.
+- The helper reads only the eufy app's windows, and only during those few seconds after a tile opens, or when OK is pressed in eufy's live view.
 - eufy's live-view screen isn't exported and the app has no per-camera links. Clicking the card is the only way in.
 - This TV cancels injected touch gestures, so the helper uses accessibility clicks and scrolls only.
 
@@ -36,6 +38,7 @@ Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanw
 
 Known limits:
 
+- eufy's buttons stay up in the corner window. Accessibility doesn't see overlay displays, so the helper can't click the video there, and the system keeps the window fully on screen.
 - A eufy process that isn't running takes about 20 seconds to show video; a running one about 6 to 8 seconds. That is eufy connecting to the camera. Keeping a stream warm didn't help in measurements.
 - Optional: `cmd package compile -m speed -f com.oceanwing.battery.cam` makes eufy start about a second sooner. A Play Store update undoes it.
 - The TV may show a "eufy is running in the background" message.
@@ -64,7 +67,7 @@ The script installs the app and changes these settings on the TV; `--uninstall` 
 - grants `WRITE_SECURE_SETTINGS` (to switch the overlay displays) and usage stats (to see whether eufy is in front);
 - sets `force_resizable_activities 1` (this TV only launches eufy on another display with it) and eufy's `TAKE_AUDIO_FOCUS` to ignore.
 
-Permissions: accessibility service (reads only eufy's windows; filters remote keys only while the corner window is up), notification access (reads only eufy's notifications), `WRITE_SECURE_SETTINGS`, `PACKAGE_USAGE_STATS`. No `INTERNET` permission; it collects nothing.
+Permissions: accessibility service (reads only eufy's windows; filters remote keys only while the corner window is up, and OK in eufy's full-screen live view), notification access (reads only eufy's notifications), `WRITE_SECURE_SETTINGS`, `PACKAGE_USAGE_STATS`. No `INTERNET` permission; it collects nothing.
 
 If the helper is off, a tile still opens eufy, on the camera list, and a message says to turn the helper on.
 

@@ -70,6 +70,10 @@ public class ClickService extends AccessibilityService {
     private long tipUntil;
     private static final String TIP_ID = OpenCamera.EUFY + ":id/tv_description";
     private static final String LIVE_VIEW = "com.anker.pdp.video.activity.MediaLiveActivity";
+    private static final String VIDEO_ID = OpenCamera.EUFY + ":id/zoom_layout";
+    /** After a live view opens: until when to hide eufy's buttons (they come back when the stream starts). */
+    private long hideUntil;
+    private final Runnable hideControls = this::hideControls;
     /** How soon after an eufy event to look again, while finding a camera. */
     private static final long EVENT_STEP_MS = 150;
     private long nextStepAt = Long.MAX_VALUE;
@@ -200,6 +204,11 @@ public class ClickService extends AccessibilityService {
             eufyActivity = cls;
             Log.d(TAG, "eufy shows " + cls);
             refocus();
+            if (LIVE_VIEW.equals(cls)) {
+                hideUntil = SystemClock.uptimeMillis() + 15_000;
+                handler.removeCallbacks(hideControls);
+                handler.postDelayed(hideControls, 1000);
+            }
         }
         if (cover == null || pipPhase == PIP_CLOSING) return;
         if (target == null && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -219,6 +228,7 @@ public class ClickService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
         Log.d(TAG, "key " + e.getKeyCode() + " phase " + pipPhase);
+        if (pipPhase == PIP_NONE) return toggleKey(e);
         if (pipPhase != PIP_LOADING && pipPhase != PIP_SHOWING) return false;
         // Our own Back presses (leaving another camera's live view) go on to eufy.
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && SystemClock.uptimeMillis() - backAt < 600) return false;
@@ -227,6 +237,53 @@ public class ClickService extends AccessibilityService {
             endPip();
         }
         return true;
+    }
+
+    /** OK in a full-screen live view shows or hides eufy's buttons: a click on the video toggles them. */
+    private boolean toggleKey(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k != KeyEvent.KEYCODE_DPAD_CENTER && k != KeyEvent.KEYCODE_ENTER) return false;
+        AccessibilityNodeInfo video = focusedVideo();
+        if (video == null) return false;
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            hideUntil = 0;
+            handler.removeCallbacks(hideControls);
+            Log.i(TAG, "OK toggles eufy's buttons");
+            video.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        return true;
+    }
+
+    /** Eufy's live-view video when that is the focused window on the TV screen, else null (so OK works elsewhere). */
+    private AccessibilityNodeInfo focusedVideo() {
+        if (!LIVE_VIEW.equals(eufyActivity)) return null;
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isFocused()) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root == null || !OpenCamera.EUFY.contentEquals(String.valueOf(root.getPackageName()))) return null;
+            List<AccessibilityNodeInfo> video = root.findAccessibilityNodeInfosByViewId(VIDEO_ID);
+            return video.isEmpty() ? null : video.get(0);
+        }
+        return null;
+    }
+
+    /**
+     * Hides eufy's buttons over a newly opened full-screen live view, once no tour tip is up. Eufy in the corner window
+     * keeps them: its window there is not one this service can search.
+     */
+    private void hideControls() {
+        if (SystemClock.uptimeMillis() > hideUntil || pipPhase != PIP_NONE) return;
+        AccessibilityNodeInfo video = focusedVideo();
+        AccessibilityWindowInfo w = video == null ? null : video.getWindow();
+        AccessibilityNodeInfo root = w == null ? null : w.getRoot();
+        if (root != null && root.findAccessibilityNodeInfosByViewId(TIP_ID).isEmpty()) {
+            AccessibilityNodeInfo record = find(root, "Record");
+            if (record != null && record.isVisibleToUser()) {
+                Log.i(TAG, "hiding eufy's buttons");
+                video.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            }
+        }
+        handler.postDelayed(hideControls, 1000);
     }
 
     /** Called on the main thread by a camera tile with the intent that brings up eufy. */
