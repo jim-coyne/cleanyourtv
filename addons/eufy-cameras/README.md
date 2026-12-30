@@ -1,6 +1,6 @@
 # Eufy camera shortcuts and motion corner window
 
-Unofficial add-on for eufy security cameras such as the [eufy SoloCam S340](https://www.eufy.com/products/t81701w2) and the [eufyCam S330 (eufyCam 3)](https://www.eufy.com/products/t88711w1), not affiliated with Anker or eufy.
+Unofficial add-on for eufy security cameras such as the [eufy SoloCam S340](https://www.eufy.com/products/t81701w2), the [eufyCam S330 (eufyCam 3)](https://www.eufy.com/products/t88711w1) and the [Video Doorbell E340](https://www.eufy.com/products/t8214111), not affiliated with Anker or eufy.
 
 - **Home tiles:** one tile per Eufy camera. OK on a tile opens the eufy app straight to that camera's live view.
 - **Motion corner window:** when a eufy motion alert arrives, that camera's video shows for one minute in a window in the bottom-right corner, over whatever is on screen (an HDMI input such as an Apple TV, or any app). The sound stays with what you were watching.
