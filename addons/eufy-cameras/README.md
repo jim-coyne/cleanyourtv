@@ -19,7 +19,7 @@ Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanw
 
 ## How it works
 
-- Each tile is an `activity-alias` with the camera's name. Opening one restarts the eufy app, so it always starts on the camera list.
+- Each tile is an `activity-alias` with the camera's name. Opening one opens the eufy app if it's not open already (restarting it if it was left on another screen), so it always starts on the camera list.
 - The add-on's accessibility helper (`ClickService`) then waits for the list and selects the **Security** tab. It scrolls until the camera's name shows and clicks that camera's card.
 - For 15 seconds afterwards it closes any eufy feature-tour tip ("More tools are in here"…), since a tip dims the video.
 - The helper reads only the eufy app's windows, and only during those few seconds after a tile opens.
