@@ -7,11 +7,11 @@ Unofficial add-on for [eufy security cameras](https://www.eufy.com/collections/s
 
 Tested on a Sony BRAVIA XR-55A75L (Google TV, Android 12), with the launcher in this repo and an Apple TV on HDMI 1.
 
-![A motion alert's camera in the bottom-right corner over Apple TV (phone photo)](screenshot.jpg)
-
 ![The launcher's Home screen with one tile per camera](home.png)
 
 ![A camera's full-screen live view after OK on its tile (phone photo)](tile-live.jpg)
+
+![A motion alert's camera in the bottom-right corner over Apple TV (phone photo)](screenshot.jpg)
 
 Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanwing.battery.cam`) installed and signed in.
 
