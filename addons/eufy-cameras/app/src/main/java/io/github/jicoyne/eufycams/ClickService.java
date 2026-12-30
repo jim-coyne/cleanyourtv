@@ -74,8 +74,9 @@ public class ClickService extends AccessibilityService {
     /** After a live view opens: until when to hide eufy's buttons (they come back when the stream starts). */
     private long hideUntil;
     private final Runnable hideControls = this::hideControls;
-    /** Zoom steps for Up and Down in a full-screen live view: Android's magnifier, as eufy's own zoom needs a double tap. */
-    private static final float[] ZOOMS = {1f, 2f, 4f};
+    /** Zoom steps for OK in a full-screen live view: Android's magnifier, as eufy's own zoom needs a double tap. */
+    private static final float[] ZOOMS = {2f, 4f};
+    private boolean okHeld;
     private final Runnable zoomWatch = this::zoomWatch;
     private Rect screen = new Rect(0, 0, 1920, 1080);
     /** How soon after an eufy event to look again, while finding a camera. */
@@ -237,7 +238,7 @@ public class ClickService extends AccessibilityService {
         if (pipPhase == PIP_NONE) {
             int k = e.getKeyCode();
             if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_HOME) unzoom();
-            return toggleKey(e) || zoomKey(e);
+            return liveViewKey(e);
         }
         if (pipPhase != PIP_LOADING && pipPhase != PIP_SHOWING) return false;
         // Our own Back presses (leaving another camera's live view) go on to eufy.
@@ -249,50 +250,55 @@ public class ClickService extends AccessibilityService {
         return true;
     }
 
-    /** OK in a full-screen live view shows or hides eufy's buttons: a click on the video toggles them. */
-    private boolean toggleKey(KeyEvent e) {
+    /**
+     * In a full-screen live view, OK steps the zoom through {@link #ZOOMS} and back to 1x, the arrows move across the
+     * zoomed picture, and a long OK shows or hides eufy's buttons (a click on the video toggles them).
+     */
+    private boolean liveViewKey(KeyEvent e) {
         int k = e.getKeyCode();
-        if (k != KeyEvent.KEYCODE_DPAD_CENTER && k != KeyEvent.KEYCODE_ENTER) return false;
+        boolean ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER;
+        int dx = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        int dy = k == KeyEvent.KEYCODE_DPAD_UP ? -1 : k == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+        if (!ok && dx == 0 && dy == 0) return false;
         AccessibilityNodeInfo video = focusedVideo();
         if (video == null) return false;
-        if (e.getAction() == KeyEvent.ACTION_UP) {
-            hideUntil = 0;
-            handler.removeCallbacks(hideControls);
-            Log.i(TAG, "OK toggles eufy's buttons");
-            video.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        }
-        return true;
-    }
-
-    /** Up and Down zoom a full-screen live view in and out; Left and Right move across it while zoomed. */
-    private boolean zoomKey(KeyEvent e) {
-        int k = e.getKeyCode();
-        boolean upDown = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN;
-        if (!upDown && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
-        if (focusedVideo() == null) return false;
         MagnificationController m = getMagnificationController();
         float scale = m.getScale();
-        if (!upDown && scale <= 1f) return false;
-        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (!upDown) {
-            // A quarter of what is on screen per press; the system keeps the view inside the screen.
-            float step = screen.width() / scale / 4 * (k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
-            m.setCenter(m.getCenterX() + step, screen.exactCenterY(), true);
+        if (!ok) {
+            if (scale <= 1f) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                // A quarter of what is on screen per press; the system keeps the view inside the screen.
+                m.setCenter(m.getCenterX() + dx * screen.width() / scale / 4,
+                        m.getCenterY() + dy * screen.height() / scale / 4, true);
+            }
             return true;
         }
-        if (e.getRepeatCount() > 0) return true;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() == 1) {
+                okHeld = true;
+                hideUntil = 0;
+                handler.removeCallbacks(hideControls);
+                Log.i(TAG, "long OK toggles eufy's buttons");
+                video.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            }
+            return true;
+        }
+        if (okHeld) {
+            okHeld = false;
+            return true;
+        }
         int i = 0;
-        while (i < ZOOMS.length - 1 && ZOOMS[i] < scale) i++;
-        i = Math.max(0, Math.min(ZOOMS.length - 1, i + (k == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1)));
-        if (ZOOMS[i] == scale) return true;
-        Log.i(TAG, "zoom " + ZOOMS[i] + "x");
-        if (ZOOMS[i] <= 1f) {
+        while (i < ZOOMS.length && ZOOMS[i] <= scale) i++;
+        if (i == ZOOMS.length) {
+            Log.i(TAG, "zoom 1x");
             unzoom();
             return true;
         }
-        float x = scale <= 1f ? screen.exactCenterX() : m.getCenterX();
+        Log.i(TAG, "zoom " + ZOOMS[i] + "x");
+        boolean centred = scale <= 1f;
+        float x = centred ? screen.exactCenterX() : m.getCenterX(), y = centred ? screen.exactCenterY() : m.getCenterY();
         m.setScale(ZOOMS[i], true);
-        m.setCenter(x, screen.exactCenterY(), true);
+        m.setCenter(x, y, true);
         handler.removeCallbacks(zoomWatch);
         handler.postDelayed(zoomWatch, 500);
         return true;
