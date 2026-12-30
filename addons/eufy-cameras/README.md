@@ -7,6 +7,8 @@ Unofficial add-on, not affiliated with Anker or eufy.
 
 Tested on a Sony BRAVIA XR-55A75L (Google TV, Android 12), with the launcher in this repo and an Apple TV on HDMI 1.
 
+![A motion alert's camera in the bottom-right corner over Apple TV (phone photo)](screenshot.jpg)
+
 Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanwing.battery.cam`) installed and signed in.
 
 ## How it works
