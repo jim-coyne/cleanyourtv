@@ -23,8 +23,9 @@ Package `io.github.jicoyne.eufycams`. It needs the Android eufy app (`com.oceanw
 - The add-on's accessibility helper (`ClickService`) then waits for the list and selects the **Security** tab. It scrolls until the camera's name shows and clicks that camera's card.
 - For 15 seconds afterwards it closes any eufy feature-tour tip ("More tools are in here"…), since a tip dims the video.
 - Once the full-screen live view opens, it hides eufy's buttons and top bar (a click on the video toggles them). OK on the remote shows or hides them again.
+- Up and Down on the remote zoom the full-screen live view to 2x and 4x and back, and Left and Right move across it while zoomed. This is Android's screen magnifier (an orange frame shows while zoomed): eufy's own zoom needs a double tap on a touchscreen. The zoom ends when you leave the live view.
 - eufy's buttons themselves (Record, Talk, Screenshot, Night Vision) can't be pressed from the remote: they ignore accessibility clicks, and the TV cancels injected touches.
-- The helper reads only the eufy app's windows, and only during those few seconds after a tile opens, or when OK is pressed in eufy's live view.
+- The helper reads only the eufy app's windows, and only during those few seconds after a tile opens, or when OK or the D-pad is used in eufy's live view.
 - eufy's live-view screen isn't exported and the app has no per-camera links. Clicking the card is the only way in.
 - This TV cancels injected touch gestures, so the helper uses accessibility clicks and scrolls only.
 
@@ -67,7 +68,7 @@ The script installs the app and changes these settings on the TV; `--uninstall` 
 - grants `WRITE_SECURE_SETTINGS` (to switch the overlay displays) and usage stats (to see whether eufy is in front);
 - sets `force_resizable_activities 1` (this TV only launches eufy on another display with it) and eufy's `TAKE_AUDIO_FOCUS` to ignore.
 
-Permissions: accessibility service (reads only eufy's windows; filters remote keys only while the corner window is up, and OK in eufy's full-screen live view), notification access (reads only eufy's notifications), `WRITE_SECURE_SETTINGS`, `PACKAGE_USAGE_STATS`. No `INTERNET` permission; it collects nothing.
+Permissions: accessibility service (reads only eufy's windows; filters remote keys only while the corner window is up, and OK and the D-pad in eufy's full-screen live view; controls the screen magnifier there), notification access (reads only eufy's notifications), `WRITE_SECURE_SETTINGS`, `PACKAGE_USAGE_STATS`. No `INTERNET` permission; it collects nothing.
 
 If the helper is off, a tile still opens eufy, on the camera list, and a message says to turn the helper on.
 

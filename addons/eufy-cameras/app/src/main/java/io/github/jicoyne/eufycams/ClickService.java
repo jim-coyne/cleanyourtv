@@ -74,6 +74,10 @@ public class ClickService extends AccessibilityService {
     /** After a live view opens: until when to hide eufy's buttons (they come back when the stream starts). */
     private long hideUntil;
     private final Runnable hideControls = this::hideControls;
+    /** Zoom steps for Up and Down in a full-screen live view: Android's magnifier, as eufy's own zoom needs a double tap. */
+    private static final float[] ZOOMS = {1f, 2f, 4f};
+    private final Runnable zoomWatch = this::zoomWatch;
+    private Rect screen = new Rect(0, 0, 1920, 1080);
     /** How soon after an eufy event to look again, while finding a camera. */
     private static final long EVENT_STEP_MS = 150;
     private long nextStepAt = Long.MAX_VALUE;
@@ -154,7 +158,7 @@ public class ClickService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         running = this;
-        Rect screen = getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
+        screen = getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
         pipArea = new Rect(screen.right - 640, screen.bottom - 360, screen.right, screen.bottom);
         // A corner window left over from before a restart: nothing would close it.
         if (findOverlay() != null) setOverlay(false);
@@ -193,6 +197,7 @@ public class ClickService extends AccessibilityService {
         } catch (IllegalArgumentException ignored) {
         }
         handler.removeCallbacksAndMessages(null);
+        unzoom();
         hideCover();
         super.onDestroy();
     }
@@ -203,6 +208,7 @@ public class ClickService extends AccessibilityService {
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && cls.endsWith("Activity")) {
             eufyActivity = cls;
             Log.d(TAG, "eufy shows " + cls);
+            unzoom();
             refocus();
             if (LIVE_VIEW.equals(cls)) {
                 hideUntil = SystemClock.uptimeMillis() + 15_000;
@@ -228,7 +234,11 @@ public class ClickService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
         Log.d(TAG, "key " + e.getKeyCode() + " phase " + pipPhase);
-        if (pipPhase == PIP_NONE) return toggleKey(e);
+        if (pipPhase == PIP_NONE) {
+            int k = e.getKeyCode();
+            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_HOME) unzoom();
+            return toggleKey(e) || zoomKey(e);
+        }
         if (pipPhase != PIP_LOADING && pipPhase != PIP_SHOWING) return false;
         // Our own Back presses (leaving another camera's live view) go on to eufy.
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && SystemClock.uptimeMillis() - backAt < 600) return false;
@@ -252,6 +262,56 @@ public class ClickService extends AccessibilityService {
             video.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
         return true;
+    }
+
+    /** Up and Down zoom a full-screen live view in and out; Left and Right move across it while zoomed. */
+    private boolean zoomKey(KeyEvent e) {
+        int k = e.getKeyCode();
+        boolean upDown = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (!upDown && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+        if (focusedVideo() == null) return false;
+        MagnificationController m = getMagnificationController();
+        float scale = m.getScale();
+        if (!upDown && scale <= 1f) return false;
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (!upDown) {
+            // A quarter of what is on screen per press; the system keeps the view inside the screen.
+            float step = screen.width() / scale / 4 * (k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+            m.setCenter(m.getCenterX() + step, screen.exactCenterY(), true);
+            return true;
+        }
+        if (e.getRepeatCount() > 0) return true;
+        int i = 0;
+        while (i < ZOOMS.length - 1 && ZOOMS[i] < scale) i++;
+        i = Math.max(0, Math.min(ZOOMS.length - 1, i + (k == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1)));
+        if (ZOOMS[i] == scale) return true;
+        Log.i(TAG, "zoom " + ZOOMS[i] + "x");
+        if (ZOOMS[i] <= 1f) {
+            unzoom();
+            return true;
+        }
+        float x = scale <= 1f ? screen.exactCenterX() : m.getCenterX();
+        m.setScale(ZOOMS[i], true);
+        m.setCenter(x, screen.exactCenterY(), true);
+        handler.removeCallbacks(zoomWatch);
+        handler.postDelayed(zoomWatch, 500);
+        return true;
+    }
+
+    /** The magnifier covers the whole TV screen: it goes as soon as eufy's live view is not the focused window. */
+    private void zoomWatch() {
+        if (getMagnificationController().getScale() <= 1f) return;
+        if (pipPhase != PIP_NONE || focusedVideo() == null) unzoom();
+        else handler.postDelayed(zoomWatch, 500);
+    }
+
+    private void unzoom() {
+        handler.removeCallbacks(zoomWatch);
+        MagnificationController m = getMagnificationController();
+        if (m.getScale() > 1f) {
+            Log.i(TAG, "zoom off");
+            m.reset(true);
+        }
     }
 
     /** Eufy's live-view video when that is the focused window on the TV screen, else null (so OK works elsewhere). */
@@ -485,6 +545,7 @@ public class ClickService extends AccessibilityService {
             Log.i(TAG, "eufy is already on screen");
             return;
         }
+        unzoom();
         pipPhase = PIP_LOADING;
         pipCamera = camera;
         pipIntent = intent;
