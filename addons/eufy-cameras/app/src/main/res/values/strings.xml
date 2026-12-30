@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eufy camera shortcuts</string>
+    <string name="service_description">Opens the eufy app on the camera you picked on the home screen, by tapping that camera\'s card in the eufy app. Reads only the eufy app\'s screen.</string>
+    <string name="not_installed">The eufy app is not installed</string>
+    <string name="service_off">Turn on Eufy camera shortcuts in Accessibility settings to open a camera directly</string>
+    <string name="opening">Opening %1$s…</string>
+    <string name="not_found">Couldn\'t open %1$s in the eufy app</string>
+    <string name="motion">Motion: %1$s</string>
+</resources>
